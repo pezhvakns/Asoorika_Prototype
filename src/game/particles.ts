@@ -192,209 +192,225 @@ export class EffectsPool {
     }
   }
 
-  /** Realistic earthen dust clouds + kicked terracotta dirt clods on jump takeoff */
+  /** Subtle, hoof-fitted hand-sketched dust curls + tiny dirt flecks on jump takeoff */
   public spawnJumpDust(x: number, y: number, dir: 1 | -1): void {
-    // Soft billowing dust puffs expanding outward from hooves
-    const dustPalette = ['#F6E4CE', '#EAD0B0', '#A36333'];
-    for (let i = 0; i < 11; i++) {
+    const dustPalette = ['#2B2118', '#523B28', '#7A5B3E'];
+    for (let i = 0; i < 6; i++) {
       const p = this.allocParticle();
-      const side = i < 7 ? -dir : dir;
-      const spread = (Math.random() - 0.5) * 44;
-      const size = 18 + Math.random() * 18;
+      const side = i < 4 ? -dir : dir;
+      const spread = (Math.random() - 0.5) * 26;
+      const size = 5.5 + Math.random() * 5;
       p.active = true;
-      p.x = x + spread - dir * 12;
-      p.y = y - 8 - Math.random() * 10;
-      p.vx = side * (110 + Math.random() * 220);
-      p.vy = -(55 + Math.random() * 135);
+      p.x = x + spread - dir * 8;
+      p.y = y - 4 - Math.random() * 6;
+      p.vx = side * (65 + Math.random() * 125);
+      p.vy = -(30 + Math.random() * 75);
       p.size = size;
-      p.endSize = size * 2.2;
-      p.maxLife = 0.44 + Math.random() * 0.28;
+      p.endSize = size * 1.85;
+      p.maxLife = 0.3 + Math.random() * 0.18;
       p.life = p.maxLife;
       p.color = dustPalette[i % dustPalette.length];
-      p.gravity = -55;
+      p.gravity = -25;
       p.drag = 0.08;
       p.shape = 'dust';
       p.rotation = Math.random() * Math.PI * 2;
-      p.vRot = (Math.random() - 0.5) * 3.5;
+      p.vRot = side * (1.8 + Math.random() * 2.2);
     }
 
-    // Heavy dark clay dirt pebbles kicked backward and up
-    const dirtPalette = ['#1E1109', '#3A2010', '#5E341A'];
-    for (let i = 0; i < 12; i++) {
+    // Small sketched dirt specks kicked behind hooves
+    const dirtPalette = ['#16110D', '#352518', '#593D26'];
+    for (let i = 0; i < 6; i++) {
       const p = this.allocParticle();
       const backAngle =
         dir === 1
-          ? Math.PI * (1.06 + Math.random() * 0.44)
-          : Math.PI * (1.5 + Math.random() * 0.44);
-      const speed = 210 + Math.random() * 320;
-      const size = 7 + Math.random() * 7;
+          ? Math.PI * (1.08 + Math.random() * 0.42)
+          : Math.PI * (1.5 + Math.random() * 0.42);
+      const speed = 135 + Math.random() * 195;
+      const size = 2.6 + Math.random() * 2.6;
       p.active = true;
-      p.x = x - dir * (6 + Math.random() * 26);
-      p.y = y - 6;
+      p.x = x - dir * (4 + Math.random() * 18);
+      p.y = y - 3;
       p.vx = Math.cos(backAngle) * speed;
       p.vy = Math.sin(backAngle) * speed;
       p.size = size;
-      p.endSize = size * 0.65;
-      p.maxLife = 0.38 + Math.random() * 0.28;
+      p.endSize = size * 0.7;
+      p.maxLife = 0.28 + Math.random() * 0.18;
       p.life = p.maxLife;
       p.color = dirtPalette[i % dirtPalette.length];
-      p.gravity = 1350;
-      p.drag = 0.55;
+      p.gravity = 1150;
+      p.drag = 0.6;
       p.shape = 'dirt';
       p.rotation = Math.random() * Math.PI * 2;
       p.vRot = (Math.random() - 0.5) * 14;
     }
   }
 
-  /** Twin outward-billowing clay dust clouds + dirt clods + ground ring on landing */
-  public spawnLandDust(x: number, y: number, impact: number): void {
-    const strength = Math.max(0.75, Math.min(1.7, impact / 800));
+  /** Hoof-fitted sketch dust & dirt on landing — noticeably lighter on short hops and fuller on long jumps */
+  public spawnLandDust(x: number, y: number, jumpIntensity: number): void {
+    const s = Math.max(0.35, Math.min(1.35, jumpIntensity));
 
-    // Crisp ground puff ring
+    // Hand-drawn broken sketch ground arc beneath the hooves
     this.spawnShockwave({
       x,
-      y: y - 5,
-      startRadius: 22,
-      maxRadius: 96 * strength,
-      life: 0.34,
-      color: '#F6E4CE',
-      secondaryColor: '#5B3318',
-      lineWidth: 7,
+      y: y - 3,
+      startRadius: 10,
+      maxRadius: 28 + 34 * s,
+      life: 0.24 + 0.1 * s,
+      color: '#1E1610',
+      secondaryColor: '#6E5238',
+      lineWidth: 2.6 + s * 1.4,
       kind: 'land',
     });
 
-    // Twin left/right rolling dust clouds
-    const dustPalette = ['#F6E4CE', '#E5C29B', '#9E6032'];
-    const cloudCount = Math.round(13 * strength);
+    // Sketch-style curling dust wisps (3-4 for short hop, 9-11 for long jump)
+    const dustPalette = ['#261C14', '#4F3926', '#7A5B3E'];
+    const cloudCount = Math.max(3, Math.round(3 + s * 7));
     for (let i = 0; i < cloudCount; i++) {
       const p = this.allocParticle();
       const side = i % 2 === 0 ? -1 : 1;
-      const size = (20 + Math.random() * 18) * Math.min(1.25, strength);
+      const size = (4.8 + Math.random() * 4.5) * (0.72 + s * 0.36);
       p.active = true;
-      p.x = x + side * (16 + Math.random() * 32);
-      p.y = y - 8 - Math.random() * 10;
-      p.vx = side * (160 + Math.random() * 260) * strength;
-      p.vy = -(45 + Math.random() * 130) * strength;
+      p.x = x + side * (10 + Math.random() * (14 + 10 * s));
+      p.y = y - 4 - Math.random() * 6;
+      p.vx = side * (70 + Math.random() * 130) * (0.65 + s * 0.5);
+      p.vy = -(22 + Math.random() * 65) * (0.65 + s * 0.45);
       p.size = size;
-      p.endSize = size * 2.35;
-      p.maxLife = 0.46 + Math.random() * 0.32;
+      p.endSize = size * 1.9;
+      p.maxLife = 0.28 + Math.random() * 0.18 + s * 0.08;
       p.life = p.maxLife;
       p.color = dustPalette[i % dustPalette.length];
-      p.gravity = -45;
-      p.drag = 0.06;
+      p.gravity = -22;
+      p.drag = 0.08;
       p.shape = 'dust';
       p.rotation = Math.random() * Math.PI * 2;
-      p.vRot = side * (1.8 + Math.random() * 2.4);
+      p.vRot = side * (1.8 + Math.random() * 2.2);
     }
 
-    // Crisp clay dirt pebbles splashing outward from impact
-    const dirtPalette = ['#1E1109', '#3E2211', '#63371B'];
-    const clodCount = Math.round(14 * strength);
+    // Crisp sketched dirt flecks (4 for short hop, 11-14 for long jump)
+    const dirtPalette = ['#140F0B', '#302116', '#563B25'];
+    const clodCount = Math.max(4, Math.round(3 + s * 9));
     for (let i = 0; i < clodCount; i++) {
       const p = this.allocParticle();
-      const angle = Math.PI * (1.06 + Math.random() * 0.88);
-      const speed = (200 + Math.random() * 340) * strength;
-      const size = 6.5 + Math.random() * 7;
+      const angle = Math.PI * (1.08 + Math.random() * 0.84);
+      const speed = (110 + Math.random() * 195) * (0.68 + s * 0.48);
+      const size = (2.4 + Math.random() * 2.5) * (0.8 + s * 0.28);
       p.active = true;
-      p.x = x + (Math.random() - 0.5) * 52;
-      p.y = y - 6;
+      p.x = x + (Math.random() - 0.5) * (24 + 16 * s);
+      p.y = y - 3;
       p.vx = Math.cos(angle) * speed;
       p.vy = Math.sin(angle) * speed;
       p.size = size;
-      p.endSize = size * 0.6;
-      p.maxLife = 0.38 + Math.random() * 0.28;
+      p.endSize = size * 0.65;
+      p.maxLife = 0.26 + Math.random() * 0.18 + s * 0.06;
       p.life = p.maxLife;
       p.color = dirtPalette[i % dirtPalette.length];
-      p.gravity = 1400;
-      p.drag = 0.6;
+      p.gravity = 1220;
+      p.drag = 0.62;
       p.shape = 'dirt';
       p.rotation = Math.random() * Math.PI * 2;
       p.vRot = (Math.random() - 0.5) * 16;
     }
   }
 
-  /** Directional horn-slam shockwave + radial sparks + ground dust kick on Attack strike */
+  /** Hand-drawn ink sketch spring launch burst (non-color-coded, matches pottery art) */
+  public spawnSpringBurst(x: number, y: number): void {
+    this.spawnShockwave({
+      x,
+      y: y - 4,
+      startRadius: 16,
+      maxRadius: 82,
+      life: 0.34,
+      color: '#18120E',
+      secondaryColor: '#7A5B3E',
+      lineWidth: 4,
+      kind: 'land',
+    });
+
+    const colors = ['#18120E', '#4F3926', '#FFF5E8'];
+    for (let i = 0; i < 12; i++) {
+      const p = this.allocParticle();
+      const angle = Math.PI * (1.18 + Math.random() * 0.64);
+      const speed = 200 + Math.random() * 340;
+      const size = 5 + Math.random() * 5;
+      p.active = true;
+      p.x = x + (Math.random() - 0.5) * 90;
+      p.y = y - 6;
+      p.vx = Math.cos(angle) * speed;
+      p.vy = Math.sin(angle) * speed;
+      p.size = size;
+      p.endSize = size * 0.4;
+      p.maxLife = 0.26 + Math.random() * 0.22;
+      p.life = p.maxLife;
+      p.color = colors[i % colors.length];
+      p.gravity = 620;
+      p.drag = 0.25;
+      p.shape = i % 3 === 0 ? 'dust' : 'spark';
+      p.rotation = angle;
+      p.vRot = 0;
+    }
+  }
+
+  /** Hand-drawn charcoal-ink sketch horn impact triggered right on Goat_Attack_10 */
   public spawnAttackImpact(x: number, y: number, dir: 1 | -1): void {
     this.spawnShockwave({
       x,
       y,
-      startRadius: 20,
-      maxRadius: 142,
-      life: 0.28,
-      color: '#FFF5E8',
-      secondaryColor: '#F4B444',
-      lineWidth: 10,
+      startRadius: 14,
+      maxRadius: 96,
+      life: 0.25,
+      color: '#14100C',
+      secondaryColor: '#FFF5E6',
+      lineWidth: 5.5,
       dir,
       kind: 'strike',
     });
 
-    // Fast kinetic spark streaks bursting forward from the horn tip
-    const baseAngle = dir === 1 ? 0 : Math.PI;
-    const sparkColors = ['#FFF5E8', '#F4B444', '#0B0D14'];
-    for (let i = 0; i < 15; i++) {
+    // Crisp calligraphic ink & parchment sketch speed-lines bursting from the horn tip
+    const baseAngle = dir === 1 ? -0.15 : Math.PI + 0.15;
+    const sparkColors = ['#14100C', '#FFF5E6', '#5A3A22'];
+    for (let i = 0; i < 11; i++) {
       const p = this.allocParticle();
       const angle = baseAngle + (Math.random() - 0.5) * 1.45;
-      const speed = 380 + Math.random() * 580;
-      const size = 12 + Math.random() * 12;
+      const speed = 280 + Math.random() * 440;
+      const size = 6.5 + Math.random() * 7;
       p.active = true;
-      p.x = x + (Math.random() - 0.5) * 18;
-      p.y = y + (Math.random() - 0.5) * 26;
+      p.x = x + (Math.random() - 0.5) * 14;
+      p.y = y + (Math.random() - 0.5) * 18;
       p.vx = Math.cos(angle) * speed;
       p.vy = Math.sin(angle) * speed;
       p.size = size;
-      p.endSize = size * 0.3;
-      p.maxLife = 0.2 + Math.random() * 0.18;
+      p.endSize = size * 0.25;
+      p.maxLife = 0.16 + Math.random() * 0.14;
       p.life = p.maxLife;
       p.color = sparkColors[i % sparkColors.length];
-      p.gravity = 120;
+      p.gravity = 90;
       p.drag = 0.14;
       p.shape = 'spark';
       p.rotation = angle;
       p.vRot = 0;
     }
-
-    // Small dust puff kicked up by the forward strike force
-    this.spawnBurst({
-      x: x - dir * 24,
-      y: y + 48,
-      count: 6,
-      color: '#F0D4B4',
-      speedMin: 95,
-      speedMax: 240,
-      sizeMin: 14,
-      sizeMax: 22,
-      endSizeMult: 2.0,
-      lifeMin: 0.28,
-      lifeMax: 0.42,
-      gravity: -35,
-      drag: 0.12,
-      angleMin: dir === 1 ? -0.6 : Math.PI - 0.6,
-      angleMax: dir === 1 ? 0.3 : Math.PI + 0.3,
-      shape: 'dust',
-    });
   }
 
-  /** Heavy multi-ring KO impact burst when Attack connects with an evil spirit */
+  /** Heavy sketch-style multi-ring KO impact burst when Attack connects with an evil spirit */
   public spawnEnemyImpact(x: number, y: number, dir: 1 | -1): void {
     this.spawnShockwave({
       x,
       y,
-      startRadius: 22,
-      maxRadius: 175,
-      life: 0.32,
-      color: '#FFF5E8',
-      secondaryColor: '#C83A2B',
-      lineWidth: 10,
+      startRadius: 18,
+      maxRadius: 138,
+      life: 0.3,
+      color: '#14100C',
+      secondaryColor: '#8B261E',
+      lineWidth: 7,
       dir,
       kind: 'ko',
     });
 
-    // High-energy radial sparks
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < 14; i++) {
       const p = this.allocParticle();
-      const angle = (i / 16) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
-      const speed = 360 + Math.random() * 580;
-      const size = 11 + Math.random() * 12;
+      const angle = (i / 14) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const speed = 320 + Math.random() * 480;
+      const size = 8 + Math.random() * 8;
       p.active = true;
       p.x = x;
       p.y = y;
@@ -402,30 +418,30 @@ export class EffectsPool {
       p.vy = Math.sin(angle) * speed;
       p.size = size;
       p.endSize = size * 0.25;
-      p.maxLife = 0.22 + Math.random() * 0.22;
+      p.maxLife = 0.2 + Math.random() * 0.18;
       p.life = p.maxLife;
-      p.color = i % 2 === 0 ? '#FFF5E8' : '#F4B444';
-      p.gravity = 180;
+      p.color = i % 2 === 0 ? '#14100C' : '#FFF5E6';
+      p.gravity = 150;
       p.drag = 0.16;
       p.shape = 'spark';
       p.rotation = angle;
       p.vRot = 0;
     }
 
-    // Obsidian pottery shards scattering outward
+    // Ink shards scattering outward
     this.spawnBurst({
       x,
       y,
-      count: 22,
-      color: '#0B0D14',
-      speedMin: 220,
-      speedMax: 740,
-      sizeMin: 7,
-      sizeMax: 16,
-      lifeMin: 0.36,
-      lifeMax: 0.72,
-      gravity: 1150,
-      shape: 'diamond',
+      count: 16,
+      color: '#14100C',
+      speedMin: 180,
+      speedMax: 580,
+      sizeMin: 4,
+      sizeMax: 9,
+      lifeMin: 0.32,
+      lifeMax: 0.62,
+      gravity: 1100,
+      shape: 'dirt',
     });
   }
 

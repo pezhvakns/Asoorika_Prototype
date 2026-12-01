@@ -9,6 +9,8 @@ export interface Platform extends Rect {
   id: string;
   /** One-way platforms allow jumping up through from below and landing cleanly on top */
   oneWay: boolean;
+  /** Right face acts as a small solid vertical stair riser wall when approached from the right */
+  solidRightWall?: boolean;
 }
 
 export interface DamageZone extends Rect {
@@ -37,7 +39,7 @@ export interface EnemySpawn {
 
 export const MAP_WIDTH = 3141;
 export const MAP_HEIGHT = 4472;
-export const CLAY_BG_COLOR = '#D99058';
+export const CLAY_BG_COLOR = '#D3AD84';
 
 // Goat spawn position matching Overview_10391176.png (bottom-left standing on bottom floor)
 export const GOAT_SPAWN = {
@@ -84,10 +86,10 @@ export const PLATFORMS: Platform[] = [
   // Floor 2 (Middle Floor)
   { id: 'middle-floor', x: 320, y: 2375, w: 2464, h: 140, oneWay: true },
 
-  // Left checkered staircase (Floor 2 -> Floor 3)
-  { id: 'stair-3', x: 405, y: 2175, w: 224, h: 200, oneWay: true },
-  { id: 'stair-2', x: 200, y: 1975, w: 228, h: 200, oneWay: true },
-  { id: 'stair-1', x: 0, y: 1781, w: 218, h: 194, oneWay: true },
+  // Left checkered staircase (Floor 2 -> Floor 3): top and right faces are reactive like stairs
+  { id: 'stair-3', x: 410, y: 2179, w: 205, h: 196, oneWay: true, solidRightWall: true },
+  { id: 'stair-2', x: 205, y: 1980, w: 205, h: 203, oneWay: true, solidRightWall: true },
+  { id: 'stair-1', x: 0, y: 1782, w: 203, h: 204, oneWay: true, solidRightWall: true },
 
   // Floor 3 (Upper Floor)
   { id: 'upper-floor', x: 534, y: 1692, w: 2607, h: 90, oneWay: true },
@@ -105,14 +107,14 @@ export const PLATFORMS: Platform[] = [
   { id: 'top-floor', x: 0, y: 666, w: 1974, h: 150, oneWay: false },
 ];
 
-// Blue Jump Zone extracted from Jump_bdcd44c4.png
+// Bouncing wave spring pad (triggers automatic big jump on contact, no color coding)
 export const JUMP_PADS: JumpPad[] = [
   {
     id: 'water-spring',
-    x: 2740,
-    y: 2986,
-    w: 304,
-    h: 134,
+    x: 2742,
+    y: 2978,
+    w: 296,
+    h: 142,
     bounceVelocity: -2120,
   },
 ];

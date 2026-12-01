@@ -8,7 +8,14 @@ import {
   stepSimulation,
   updateCamera,
 } from './physics';
-import { DAMAGE_ZONES, JUMP_PADS, MAP_HEIGHT, MAP_WIDTH, TREE_GOAL } from './levelData';
+import {
+  DAMAGE_ZONES,
+  JUMP_PADS,
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  PLATFORMS,
+  TREE_GOAL,
+} from './levelData';
 
 const IDLE_INPUT = { jumpPressed: false, jumpHeld: false, headbuttPressed: false };
 
@@ -61,7 +68,7 @@ test('jump triggers single-shot jump animation, responsive arc, and input buffer
   assert.equal(state.goat.jumpAnimActive, false, 'one-shot jump animation resets on landing');
 });
 
-test('blue wave jump pad bounces goat high enough to reach the middle floor', () => {
+test('spring pad bounces goat high enough to reach middle floor on contact without pressing jump', () => {
   const state = createInitialState('playing');
   const pad = JUMP_PADS[0];
   state.goat.x = pad.x + 40;
@@ -72,15 +79,16 @@ test('blue wave jump pad bounces goat high enough to reach the middle floor', ()
   const events = stepSimulation(state, IDLE_INPUT, 1 / 60);
   assert.ok(events.some((e) => e.type === 'spring'), 'spring event triggered');
 
+  // Continue with NO jump button held — bounce must not be cut short
   let minFeetY = state.goat.y + state.goat.h;
   for (let i = 0; i < 65; i++) {
-    stepSimulation(state, { jumpPressed: false, jumpHeld: true, headbuttPressed: false }, 1 / 60);
+    stepSimulation(state, IDLE_INPUT, 1 / 60);
     const feetY = state.goat.y + state.goat.h;
     if (feetY < minFeetY) minFeetY = feetY;
   }
   assert.ok(
     minFeetY < 2350,
-    `spring apex feetY=${minFeetY.toFixed(0)} must clear Middle Floor (y=2375)`
+    `spring apex feetY=${minFeetY.toFixed(0)} must clear Middle Floor (y=2375) without pressing jump`
   );
 });
 
@@ -225,7 +233,7 @@ test('easy, medium, and hard levels apply gait-matched increasing goat speeds', 
   );
 });
 
-test('attack emits an attackStrike impact event during the horn-slam strike window', () => {
+test('attack emits an attackStrike impact event right on Goat_Attack_10 (frame index 9)', () => {
   const state = createInitialState('playing', 'easy');
   const firstEvents = stepSimulation(
     state,
@@ -235,9 +243,81 @@ test('attack emits an attackStrike impact event during the horn-slam strike wind
   assert.ok(firstEvents.some((e) => e.type === 'headbutt'));
 
   let strikeCount = 0;
+  let strikeFrameIdx = -1;
   for (let i = 0; i < 35; i++) {
     const evs = stepSimulation(state, IDLE_INPUT, 1 / 60);
-    strikeCount += evs.filter((e) => e.type === 'attackStrike').length;
+    if (evs.some((e) => e.type === 'attackStrike')) {
+      strikeCount += 1;
+      const progress = 1 - Math.max(0, state.goat.headbuttTimer / PHYSICS.HEADBUTT_DURATION);
+      strikeFrameIdx = Math.min(12, Math.floor(progress * 13));
+    }
   }
   assert.equal(strikeCount, 1, 'attackStrike impact should emit exactly once per attack');
+  assert.equal(strikeFrameIdx, 9, 'attackStrike must align with Goat_Attack_10 (frame index 9)');
+});
+
+test('three left stair cubes act like stairs with reactive top and right-side small walls', () => {
+  for (const stairId of ['stair-3', 'stair-2', 'stair-1'] as const) {
+    const stair = PLATFORMS.find((p) => p.id === stairId)!;
+    assert.ok(stair && stair.solidRightWall, `${stairId} should have solidRightWall`);
+
+    // 1. Approaching right face while moving left should collide like a small wall and turn goat right
+    const wallState = createInitialState('playing', 'easy');
+    wallState.goat.x = stair.x + stair.w + 4;
+    wallState.goat.y = stair.y + stair.h - wallState.goat.h;
+    wallState.goat.dir = -1;
+    wallState.goat.grounded = true;
+    const wallEvents = stepSimulation(wallState, IDLE_INPUT, 1 / 30);
+    assert.equal(wallState.goat.dir, 1, `${stairId} right wall should turn goat back right`);
+    assert.equal(wallState.goat.x, stair.x + stair.w, `${stairId} right wall should clamp goat x`);
+    assert.ok(wallEvents.some((e) => e.type === 'turn'), `${stairId} right wall emits turn event`);
+
+    // 2. Dropping onto top face should land cleanly on top of the stair cube
+    const topState = createInitialState('playing', 'easy');
+    topState.goat.x = stair.x + 30;
+    topState.goat.y = stair.y - topState.goat.h - 4;
+    topState.goat.vy = 320;
+    topState.goat.grounded = false;
+    stepSimulation(topState, IDLE_INPUT, 1 / 30);
+    assert.equal(topState.goat.grounded, true, `goat should land on top of ${stairId}`);
+    assert.equal(topState.goat.y + topState.goat.h, stair.y, `feet should rest on ${stairId} top`);
+  }
+});
+
+test('long jump produces higher landing dirt jumpIntensity than a short jump', () => {
+  // Short jump: tap Space for 1 frame then release immediately
+  const shortState = createInitialState('playing', 'easy');
+  stepSimulation(shortState, { jumpPressed: true, jumpHeld: false, headbuttPressed: false }, 1 / 60);
+  let shortIntensity = 0;
+  for (let i = 0; i < 90; i++) {
+    const evs = stepSimulation(shortState, IDLE_INPUT, 1 / 60);
+    const land = evs.find((e) => e.type === 'land');
+    if (land && land.type === 'land') {
+      shortIntensity = land.jumpIntensity;
+      break;
+    }
+  }
+
+  // Long jump: hold Space through the full arc
+  const longState = createInitialState('playing', 'easy');
+  stepSimulation(longState, { jumpPressed: true, jumpHeld: true, headbuttPressed: false }, 1 / 60);
+  let longIntensity = 0;
+  for (let i = 0; i < 90; i++) {
+    const evs = stepSimulation(
+      longState,
+      { jumpPressed: false, jumpHeld: true, headbuttPressed: false },
+      1 / 60
+    );
+    const land = evs.find((e) => e.type === 'land');
+    if (land && land.type === 'land') {
+      longIntensity = land.jumpIntensity;
+      break;
+    }
+  }
+
+  assert.ok(shortIntensity > 0 && longIntensity > 0, 'both jumps should emit land jumpIntensity');
+  assert.ok(
+    longIntensity > shortIntensity + 0.15,
+    `long jump intensity (${longIntensity.toFixed(2)}) should exceed short jump (${shortIntensity.toFixed(2)})`
+  );
 });

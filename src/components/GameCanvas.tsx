@@ -263,44 +263,29 @@ export function GameCanvas({
             break;
           case 'spring':
             soundEngine.playSpring();
-            effects.spawnBurst({
-              x: ev.x,
-              y: ev.y,
-              count: 22,
-              color: '#00A9E8',
-              speedMin: 220,
-              speedMax: 680,
-              sizeMin: 6,
-              sizeMax: 14,
-              lifeMin: 0.35,
-              lifeMax: 0.72,
-              gravity: 1100,
-              angleMin: Math.PI * 1.15,
-              angleMax: Math.PI * 1.85,
-              shape: 'diamond',
-            });
-            effects.spawnPopup(ev.x, ev.y - 40, 'SPRING!', '#38BDF8');
+            effects.spawnSpringBurst(ev.x, ev.y);
+            effects.spawnPopup(ev.x, ev.y - 40, 'BOOST!', '#F6E4CE');
             break;
           case 'land':
             soundEngine.playLand(ev.impact);
-            effects.spawnLandDust(ev.x, ev.y, ev.impact);
+            effects.spawnLandDust(ev.x, ev.y, ev.jumpIntensity);
             break;
           case 'headbutt':
             soundEngine.playHeadbutt();
-            // Subtle hoof anticipation dust kick as the goat rears up to attack
+            // Subtle tiny hoof sketch puff as the goat rears up to attack
             effects.spawnBurst({
-              x: ev.x - ev.dir * 52,
-              y: ev.y + 68,
-              count: 5,
-              color: '#C89260',
-              speedMin: 60,
-              speedMax: 150,
-              sizeMin: 9,
-              sizeMax: 14,
-              endSizeMult: 1.9,
-              lifeMin: 0.2,
-              lifeMax: 0.34,
-              gravity: -25,
+              x: ev.x - ev.dir * 46,
+              y: ev.y + 66,
+              count: 3,
+              color: '#3A2A1E',
+              speedMin: 45,
+              speedMax: 105,
+              sizeMin: 4.5,
+              sizeMax: 7,
+              endSizeMult: 1.75,
+              lifeMin: 0.18,
+              lifeMax: 0.28,
+              gravity: -18,
               drag: 0.14,
               angleMin: ev.dir === 1 ? Math.PI * 0.9 : -0.35,
               angleMax: ev.dir === 1 ? Math.PI * 1.35 : 0.1,
@@ -320,15 +305,16 @@ export function GameCanvas({
             effects.spawnBurst({
               x: ev.x,
               y: ev.y,
-              count: 20,
-              color: '#C83A2B',
-              speedMin: 180,
-              speedMax: 580,
-              sizeMin: 6,
-              sizeMax: 14,
-              lifeMin: 0.3,
-              lifeMax: 0.6,
+              count: 16,
+              color: '#8B261E',
+              speedMin: 160,
+              speedMax: 520,
+              sizeMin: 4.5,
+              sizeMax: 10,
+              lifeMin: 0.28,
+              lifeMax: 0.55,
               gravity: 900,
+              shape: 'dirt',
             });
             effects.spawnPopup(ev.x, ev.y - 60, '-1 HEART', '#F87171');
             break;
@@ -341,17 +327,17 @@ export function GameCanvas({
               x: ev.x,
               y: ev.y,
               count: 38,
-              color: '#F4B444',
+              color: '#4ADE80',
               speedMin: 160,
-              speedMax: 680,
-              sizeMin: 8,
-              sizeMax: 16,
+              speedMax: 640,
+              sizeMin: 7,
+              sizeMax: 14,
               lifeMin: 0.6,
-              lifeMax: 1.4,
-              gravity: 500,
+              lifeMax: 1.35,
+              gravity: 460,
               shape: 'leaf',
             });
-            effects.spawnPopup(ev.x, ev.y - 50, 'LEAF BITTEN!', '#FDE68A');
+            effects.spawnPopup(ev.x, ev.y - 50, 'LEAF BITTEN!', '#86EFAC');
             break;
           case 'defeat':
             soundEngine.playDefeat();

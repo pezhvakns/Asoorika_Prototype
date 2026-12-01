@@ -107,6 +107,8 @@ export interface GoatEntity {
   jumpBufferTimer: number;
   jumpAnimActive: boolean;
   jumpAnimTime: number;
+  jumpApexY: number;
+  springLaunch: boolean;
   headbuttTimer: number;
   headbuttCooldown: number;
   attackStrikeEmitted: boolean;
@@ -120,7 +122,7 @@ export interface GoatEntity {
 export type SimEvent =
   | { type: 'jump'; x: number; y: number; dir: 1 | -1 }
   | { type: 'spring'; x: number; y: number }
-  | { type: 'land'; x: number; y: number; impact: number }
+  | { type: 'land'; x: number; y: number; impact: number; jumpIntensity: number }
   | { type: 'headbutt'; x: number; y: number; dir: 1 | -1 }
   | { type: 'attackStrike'; x: number; y: number; dir: 1 | -1 }
   | { type: 'enemyKo'; x: number; y: number; dir: 1 | -1; points: number; kind: 'evilBird' | 'evilMan' }
@@ -164,7 +166,8 @@ export const PHYSICS = {
   JUMP_ANIM_DURATION: 0.62,
   HEADBUTT_DURATION: 0.48,
   HEADBUTT_WINDUP: 0.0,
-  HEADBUTT_STRIKE_AT: 0.31,
+  // Frame 10 of 13 (index 9 = Goat_Attack_10): 9 / 13 * 0.48 = 0.3323s
+  HEADBUTT_STRIKE_AT: 0.333,
   HEADBUTT_ACTIVE_END: 0.44,
   HEADBUTT_COOLDOWN: 0.52,
   HEADBUTT_REACH: 118,
@@ -215,6 +218,8 @@ export function createInitialState(
     jumpBufferTimer: 0,
     jumpAnimActive: false,
     jumpAnimTime: 0,
+    jumpApexY: START_FLOOR_Y,
+    springLaunch: false,
     headbuttTimer: 0,
     headbuttCooldown: 0,
     attackStrikeEmitted: false,
@@ -405,7 +410,7 @@ export function stepSimulation(
     });
   }
 
-  // Emit horn-slam impact effect right as the 13-frame attack thrusts forward (frames 10-11)
+  // Emit sketch horn-slam impact effect right on Goat_Attack_10 (frame index 9)
   if (g.headbuttTimer > 0 && !g.attackStrikeEmitted) {
     const attackElapsed = PHYSICS.HEADBUTT_DURATION - g.headbuttTimer;
     if (attackElapsed >= PHYSICS.HEADBUTT_STRIKE_AT) {
@@ -413,8 +418,8 @@ export function stepSimulation(
       state.trauma = Math.min(1, state.trauma + 0.22);
       events.push({
         type: 'attackStrike',
-        x: g.x + (g.dir === 1 ? g.w + 52 : -52),
-        y: g.y + g.h * 0.48,
+        x: g.x + g.w * 0.5 + g.dir * 96,
+        y: g.y + g.h - 122,
         dir: g.dir,
       });
     }
@@ -424,26 +429,28 @@ export function stepSimulation(
   if (g.jumpBufferTimer > 0 && g.coyoteTimer > 0) {
     g.vy = PHYSICS.JUMP_VELOCITY;
     g.grounded = false;
+    g.springLaunch = false;
     g.coyoteTimer = 0;
     g.jumpBufferTimer = 0;
     g.jumpAnimActive = true;
     g.jumpAnimTime = 0;
+    g.jumpApexY = g.y + g.h;
     g.scaleX = 0.86;
     g.scaleY = 1.16;
     events.push({ type: 'jump', x: g.x + g.w * 0.5, y: g.y + g.h, dir: g.dir });
   }
 
-  // Variable jump height cut when jump is released early while ascending
-  if (!input.jumpHeld && g.vy < -520) {
+  // Variable jump height cut when jump is released early while ascending (never cuts automatic spring bounces)
+  if (!input.jumpHeld && !g.springLaunch && g.vy < -520) {
     g.vy *= Math.pow(PHYSICS.JUMP_CUT_MULTIPLIER, dt * 12);
   }
 
-  // Auto-running horizontal velocity scaled by selected difficulty level (plus lunge boost during headbutt)
+  // Auto-running horizontal velocity scaled by selected difficulty level (plus lunge boost during attack)
   const diffConfig = DIFFICULTY_CONFIGS[state.difficulty];
   const boost = g.headbuttTimer > 0 ? diffConfig.headbuttBoost : 0;
   g.vx = g.dir * (diffConfig.runSpeed + boost);
 
-  // Horizontal movement + wall / boundary turnaround
+  // Horizontal movement + wall / boundary / stair-riser turnaround
   const prevX = g.x;
   g.x += g.vx * dt;
 
@@ -461,15 +468,27 @@ export function stepSimulation(
     }
   }
 
-  // Resolve horizontal collisions against solid (non-one-way) platforms
+  // Resolve horizontal collisions against solid platforms and reactive stair right-walls
   for (const p of PLATFORMS) {
-    if (p.oneWay) continue;
     if (!rectsOverlap(g, p)) continue;
-    if (g.vx > 0 && prevX + g.w <= p.x + 26) {
-      g.x = p.x - g.w;
-      g.dir = -1;
-      events.push({ type: 'turn', x: g.x + g.w, y: g.y + g.h, dir: -1 });
-    } else if (g.vx < 0 && prevX >= p.x + p.w - 26) {
+
+    if (!p.oneWay) {
+      if (g.vx > 0 && prevX + g.w <= p.x + 26) {
+        g.x = p.x - g.w;
+        g.dir = -1;
+        events.push({ type: 'turn', x: g.x + g.w, y: g.y + g.h, dir: -1 });
+      } else if (g.vx < 0 && prevX >= p.x + p.w - 26) {
+        g.x = p.x + p.w;
+        g.dir = 1;
+        events.push({ type: 'turn', x: g.x, y: g.y + g.h, dir: 1 });
+      }
+    } else if (
+      p.solidRightWall &&
+      g.vx < 0 &&
+      prevX >= p.x + p.w - 30 &&
+      g.y + g.h > p.y + 20
+    ) {
+      // Stair cube right face acts as a reactive small wall when running left into it
       g.x = p.x + p.w;
       g.dir = 1;
       events.push({ type: 'turn', x: g.x, y: g.y + g.h, dir: 1 });
@@ -479,12 +498,22 @@ export function stepSimulation(
   // Vertical gravity (heavier on descent for crisp platformer feel)
   const grav = g.vy < 0 ? PHYSICS.GRAVITY : PHYSICS.FALL_GRAVITY;
   g.vy = Math.min(PHYSICS.MAX_FALL_SPEED, g.vy + grav * dt);
+  if (g.vy >= 0) {
+    g.springLaunch = false;
+  }
 
   const prevY = g.y;
   const prevBottom = prevY + g.h;
   const wasGrounded = g.grounded;
   g.y += g.vy * dt;
   g.grounded = false;
+
+  // Track highest apex reached during the current jump to vary landing dirt amount
+  if (wasGrounded) {
+    g.jumpApexY = prevBottom;
+  } else {
+    g.jumpApexY = Math.min(g.jumpApexY, g.y + g.h);
+  }
 
   // Vertical platform resolution
   for (const p of PLATFORMS) {
@@ -497,11 +526,26 @@ export function stepSimulation(
       g.y = p.y - g.h;
       g.vy = 0;
       g.grounded = true;
+      g.springLaunch = false;
       if (!wasGrounded && impact > 240) {
-        g.scaleX = 1.2;
-        g.scaleY = 0.8;
-        events.push({ type: 'land', x: g.x + g.w * 0.5, y: p.y, impact });
+        const dropHeight = Math.max(0, p.y - g.jumpApexY);
+        const heightFactor = Math.min(1, dropHeight / 460);
+        const impactFactor = Math.min(1.25, impact / 1650);
+        const jumpIntensity = Math.max(
+          0.35,
+          Math.min(1.35, 0.25 + heightFactor * 0.55 + impactFactor * 0.45)
+        );
+        g.scaleX = 1.12 + jumpIntensity * 0.08;
+        g.scaleY = 0.88 - jumpIntensity * 0.08;
+        events.push({
+          type: 'land',
+          x: g.x + g.w * 0.5,
+          y: p.y,
+          impact,
+          jumpIntensity,
+        });
       }
+      g.jumpApexY = p.y;
       break;
     }
 
@@ -509,21 +553,25 @@ export function stepSimulation(
     if (!p.oneWay && g.vy < 0 && prevY >= p.y + p.h - 24 && g.y < p.y + p.h) {
       g.y = p.y + p.h;
       g.vy = 40;
+      g.springLaunch = false;
     }
   }
 
-  // Blue Wave Jump Pad bounce check
+  // Bouncing spring pad: activates a full big jump immediately on goat contact (no jump button needed)
   for (const pad of JUMP_PADS) {
-    if (rectsOverlap(g, pad) && g.vy >= -200) {
+    if (rectsOverlap(g, pad) && !g.springLaunch && g.vy >= -450) {
       g.y = pad.y - g.h + 12;
       g.vy = pad.bounceVelocity;
       g.grounded = false;
+      g.springLaunch = true;
       g.coyoteTimer = 0;
+      g.jumpBufferTimer = 0;
       g.jumpAnimActive = true;
       g.jumpAnimTime = 0;
-      g.scaleX = 0.76;
-      g.scaleY = 1.3;
-      state.trauma = Math.min(1, state.trauma + 0.25);
+      g.jumpApexY = g.y + g.h;
+      g.scaleX = 0.78;
+      g.scaleY = 1.26;
+      state.trauma = Math.min(1, state.trauma + 0.22);
       events.push({ type: 'spring', x: pad.x + pad.w * 0.5, y: pad.y });
     }
   }

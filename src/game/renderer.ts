@@ -1,7 +1,6 @@
 import { GOAT_SPRITE_METRICS, type LoadedAssets, SPRITE_CROPS } from './assets';
 import {
   CLAY_BG_COLOR,
-  JUMP_PADS,
   MAP_HEIGHT,
   MAP_WIDTH,
   TREE_GOAL,
@@ -105,56 +104,47 @@ export function renderGameFrame(
     );
   }
 
-  // 3. Animated turquoise highlight on the Blue Wave Jump Pad (pre-cropped sprite)
-  const pad = JUMP_PADS[0];
-  if (pad) {
-    ctx.save();
-    const pulse = 0.72 + Math.sin(nowSec * 4.5) * 0.22;
-    ctx.globalAlpha = pulse;
-    ctx.drawImage(assets.springPadSprite, 2736, 2988, 310, 140);
-    // Subtle upward wind/water arcs inviting the player to bounce
-    ctx.strokeStyle = 'rgba(0, 175, 240, 0.55)';
-    ctx.lineWidth = 5;
-    ctx.lineCap = 'round';
-    for (let i = 0; i < 3; i++) {
-      const phase = (nowSec * 1.4 + i * 0.33) % 1;
-      const arcY = pad.y - 12 - phase * 95;
-      ctx.globalAlpha = (1 - phase) * 0.65;
-      ctx.beginPath();
-      ctx.moveTo(pad.x + 70, arcY + 14);
-      ctx.quadraticCurveTo(
-        pad.x + pad.w * 0.5,
-        arcY - 12,
-        pad.x + pad.w - 70,
-        arcY + 14
-      );
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  // 4. Sacred Tree (14-frame continuous swaying loop) + glowing golden leaf aura
+  // 3. Sacred Tree (14-frame continuous swaying loop) + magical glowing green aura & floating emerald motes
   const treeFrames = assets.tree;
   const treeIdx = Math.floor(state.treeAnimTime * 9) % treeFrames.length;
   const treeImg = treeFrames[treeIdx];
-  // Warm golden beacon glow behind the sacred leaf so goal is unmistakable
-  const glowR = 130 + Math.sin(nowSec * 3.2) * 18;
   const treeCenterX = TREE_GOAL.x + TREE_GOAL.w * 0.52;
-  const treeCenterY = TREE_GOAL.y + TREE_GOAL.h * 0.42;
-  const leafGlow = ctx.createRadialGradient(
+  const treeCenterY = TREE_GOAL.y + TREE_GOAL.h * 0.44;
+  const outerGlowR = 168 + Math.sin(nowSec * 2.4) * 20;
+  const innerGlowR = 88 + Math.sin(nowSec * 3.8 + 0.9) * 12;
+
+  // Soft magical emerald halo behind the sacred tree
+  const outerGreen = ctx.createRadialGradient(
     treeCenterX,
     treeCenterY,
-    12,
+    14,
     treeCenterX,
     treeCenterY,
-    glowR
+    outerGlowR
   );
-  leafGlow.addColorStop(0, 'rgba(255, 224, 130, 0.52)');
-  leafGlow.addColorStop(0.55, 'rgba(244, 180, 68, 0.22)');
-  leafGlow.addColorStop(1, 'rgba(244, 180, 68, 0)');
-  ctx.fillStyle = leafGlow;
+  outerGreen.addColorStop(0, 'rgba(134, 247, 174, 0.58)');
+  outerGreen.addColorStop(0.45, 'rgba(52, 211, 120, 0.30)');
+  outerGreen.addColorStop(0.78, 'rgba(22, 163, 74, 0.11)');
+  outerGreen.addColorStop(1, 'rgba(22, 163, 74, 0)');
+  ctx.fillStyle = outerGreen;
   ctx.beginPath();
-  ctx.arc(treeCenterX, treeCenterY, glowR, 0, Math.PI * 2);
+  ctx.arc(treeCenterX, treeCenterY, outerGlowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  const innerGreen = ctx.createRadialGradient(
+    treeCenterX,
+    treeCenterY - 12,
+    6,
+    treeCenterX,
+    treeCenterY - 12,
+    innerGlowR
+  );
+  innerGreen.addColorStop(0, 'rgba(220, 255, 228, 0.52)');
+  innerGreen.addColorStop(0.55, 'rgba(74, 222, 128, 0.22)');
+  innerGreen.addColorStop(1, 'rgba(74, 222, 128, 0)');
+  ctx.fillStyle = innerGreen;
+  ctx.beginPath();
+  ctx.arc(treeCenterX, treeCenterY - 12, innerGlowR, 0, Math.PI * 2);
   ctx.fill();
 
   // Draw swaying tree anchored firmly on Top Floor (y=666)
@@ -169,6 +159,42 @@ export function renderGameFrame(
     281,
     248
   );
+
+  // Subtle floating magical green firefly motes & twinkling 4-point glints around canopy
+  ctx.save();
+  for (let m = 0; m < 7; m++) {
+    const phase = (nowSec * 0.32 + m * 0.143) % 1;
+    const driftX =
+      treeCenterX +
+      Math.sin(nowSec * 1.4 + m * 1.9) * 76 +
+      ((m % 3) - 1) * 26;
+    const driftY = treeCenterY + 68 - phase * 155;
+    const twinkle = Math.sin(phase * Math.PI) * (0.55 + 0.45 * Math.sin(nowSec * 5.2 + m * 2.3));
+    const r = 4.5 + (m % 3) * 2.2;
+
+    // Soft emerald mote glow
+    ctx.globalAlpha = twinkle * 0.55;
+    ctx.fillStyle = '#4ADE80';
+    ctx.beginPath();
+    ctx.arc(driftX, driftY, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bright mint 4-point star glint
+    ctx.globalAlpha = twinkle * 0.92;
+    ctx.fillStyle = '#ECFDF5';
+    ctx.beginPath();
+    ctx.moveTo(driftX, driftY - r * 1.4);
+    ctx.lineTo(driftX + r * 0.35, driftY - r * 0.35);
+    ctx.lineTo(driftX + r * 1.4, driftY);
+    ctx.lineTo(driftX + r * 0.35, driftY + r * 0.35);
+    ctx.lineTo(driftX, driftY + r * 1.4);
+    ctx.lineTo(driftX - r * 0.35, driftY + r * 0.35);
+    ctx.lineTo(driftX - r * 1.4, driftY);
+    ctx.lineTo(driftX - r * 0.35, driftY - r * 0.35);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
 
   // 5. Animated Evil Characters (EvilBird 9-frame loop & EvilMan 5-frame loop)
   for (const enemy of state.enemies) {
@@ -307,47 +333,63 @@ export function renderGameFrame(
     ctx.restore();
   }
 
-  // Attack horn-slam kinetic slash arc timed to the forward strike frames (frames 10-13)
+  // Hand-drawn sketch horn-slash arc synced specifically to Goat_Attack_10 (frame index 9) & follow-through (10)
   const hb = getHeadbuttHitbox(g);
-  const attackElapsed =
-    g.headbuttTimer > 0 ? PHYSICS.HEADBUTT_DURATION - g.headbuttTimer : -1;
-  if (hb && attackElapsed >= PHYSICS.HEADBUTT_STRIKE_AT * 0.82) {
-    const slashProgress = Math.min(
-      1,
-      (attackElapsed - PHYSICS.HEADBUTT_STRIKE_AT * 0.82) /
-        Math.max(0.05, PHYSICS.HEADBUTT_ACTIVE_END - PHYSICS.HEADBUTT_STRIKE_AT * 0.82)
-    );
+  const attackProgress =
+    g.headbuttTimer > 0
+      ? 1 - Math.max(0, g.headbuttTimer / PHYSICS.HEADBUTT_DURATION)
+      : -1;
+  const attackFrameIdx =
+    attackProgress >= 0
+      ? Math.min(assets.goatAttack.length - 1, Math.floor(attackProgress * assets.goatAttack.length))
+      : -1;
+
+  if (hb && (attackFrameIdx === 9 || attackFrameIdx === 10)) {
+    const slashProgress = Math.min(1, Math.max(0, (attackProgress * 13 - 9) / 2));
     ctx.save();
-    const arcX = g.dir === 1 ? g.x + g.w + 46 : g.x - 46;
-    const arcY = g.y + g.h * 0.44;
-    ctx.globalAlpha = (1 - slashProgress * 0.65) * 0.92;
+    const hornX = g.x + g.w * 0.5 + g.dir * 82;
+    const hornY = g.y + g.h - 118;
+    ctx.translate(hornX, hornY);
+    if (g.dir === -1) ctx.scale(-1, 1);
+    ctx.globalAlpha = (1 - slashProgress * 0.55) * 0.92;
     ctx.lineCap = 'round';
 
-    // Outer warm amber sweep
-    ctx.strokeStyle = '#F4B444';
-    ctx.lineWidth = 14 * (1 - slashProgress * 0.45);
+    // Rough double-pass charcoal-ink sketch motion smear along the horn swing
+    ctx.strokeStyle = '#14100C';
+    ctx.lineWidth = 6.5 * (1 - slashProgress * 0.4);
     ctx.beginPath();
-    if (g.dir === 1) {
-      ctx.arc(arcX - 38, arcY, 78, -Math.PI * 0.42, Math.PI * 0.34);
-    } else {
-      ctx.arc(arcX + 38, arcY, 78, Math.PI * 0.66, Math.PI * 1.42);
-    }
+    ctx.arc(-28, 12, 62, -Math.PI * 0.52, Math.PI * 0.16);
     ctx.stroke();
 
-    // Inner bright parchment highlight
-    ctx.strokeStyle = '#FFF5E8';
-    ctx.lineWidth = 6 * (1 - slashProgress * 0.4);
+    ctx.lineWidth = 3.2 * (1 - slashProgress * 0.35);
     ctx.beginPath();
-    if (g.dir === 1) {
-      ctx.arc(arcX - 30, arcY, 72, -Math.PI * 0.36, Math.PI * 0.28);
-    } else {
-      ctx.arc(arcX + 30, arcY, 72, Math.PI * 0.72, Math.PI * 1.36);
-    }
+    ctx.arc(-18, 6, 72, -Math.PI * 0.45, Math.PI * 0.24);
     ctx.stroke();
+
+    // Bright parchment dry-brush inner highlight stroke
+    ctx.strokeStyle = '#FFF5E6';
+    ctx.lineWidth = 3.5 * (1 - slashProgress * 0.4);
+    ctx.beginPath();
+    ctx.arc(-22, 10, 67, -Math.PI * 0.42, Math.PI * 0.18);
+    ctx.stroke();
+
+    // Crisp hand-drawn sketch impact hatch ticks right off the horn tip
+    ctx.strokeStyle = '#14100C';
+    ctx.lineWidth = 3;
+    const ticks = [-0.55, -0.15, 0.25];
+    for (let k = 0; k < ticks.length; k++) {
+      const a = ticks[k];
+      const r0 = 56 + k * 4;
+      const r1 = 78 + k * 6;
+      ctx.beginPath();
+      ctx.moveTo(-14 + Math.cos(a) * r0, 8 + Math.sin(a) * r0);
+      ctx.lineTo(-14 + Math.cos(a) * r1, 8 + Math.sin(a) * r1);
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
-  // 7. Pooled shockwave & impact effects (land rings, horn-slam strikes, enemy KO bursts)
+  // 7. Pooled sketch-style shockwaves (broken hoof landing arcs, horn-slam sketch bursts, KO rings)
   for (let i = 0; i < effects.shockwaves.length; i++) {
     const s = effects.shockwaves[i];
     if (!s.active) continue;
@@ -355,75 +397,99 @@ export function renderGameFrame(
     const alpha = Math.max(0, 1 - progress);
     ctx.save();
     ctx.translate(s.x, s.y);
+    ctx.lineCap = 'round';
 
     if (s.kind === 'land') {
-      ctx.scale(1, 0.32);
-      ctx.globalAlpha = alpha * 0.65;
-      ctx.strokeStyle = s.secondaryColor;
-      ctx.lineWidth = s.lineWidth * (1.2 - progress * 0.6);
+      // Hand-drawn broken charcoal-ink ellipse beneath hooves
+      ctx.scale(1, 0.3);
+      ctx.globalAlpha = alpha * 0.72;
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = s.lineWidth * (1.1 - progress * 0.5);
+      const r = Math.max(4, s.radius);
+      // 3 uneven hand-sketched arc segments instead of a mechanical circle
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(4, s.radius), 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0.15, Math.PI * 0.78);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(2, -1, r * 0.94, Math.PI * 0.95, Math.PI * 1.55);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-2, 1, r * 1.04, Math.PI * 1.72, Math.PI * 2.02);
       ctx.stroke();
 
       ctx.globalAlpha = alpha * 0.45;
-      ctx.strokeStyle = s.color;
-      ctx.lineWidth = s.lineWidth * 0.65;
+      ctx.strokeStyle = s.secondaryColor;
+      ctx.lineWidth = Math.max(1.5, s.lineWidth * 0.6);
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(2, s.radius * 0.72), 0, Math.PI * 2);
+      ctx.arc(0, 2, r * 0.7, 0.4, Math.PI * 1.35);
       ctx.stroke();
     } else if (s.kind === 'strike') {
-      // Directional crescent impact ring + 6 starburst rays
-      const startA = s.dir === 1 ? -Math.PI * 0.58 : Math.PI * 0.42;
-      const endA = s.dir === 1 ? Math.PI * 0.58 : Math.PI * 1.58;
-      ctx.globalAlpha = alpha * 0.9;
+      // Hand-drawn rough double ink crescent + angular sketch starburst rays on Goat_Attack_10
+      const startA = s.dir === 1 ? -Math.PI * 0.56 : Math.PI * 0.44;
+      const endA = s.dir === 1 ? Math.PI * 0.56 : Math.PI * 1.56;
+      const r = Math.max(6, s.radius);
+
+      // Outer parchment highlight stroke
+      ctx.globalAlpha = alpha * 0.85;
       ctx.strokeStyle = s.secondaryColor;
-      ctx.lineWidth = s.lineWidth * (1.15 - progress * 0.65);
-      ctx.lineCap = 'round';
+      ctx.lineWidth = s.lineWidth * (1.15 - progress * 0.6);
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(6, s.radius), startA, endA);
+      ctx.arc(0, 0, r * 0.94, startA + 0.08, endA - 0.08);
       ctx.stroke();
 
-      ctx.globalAlpha = alpha;
+      // Primary rough charcoal ink arc (double-pass offset for sketch feel)
+      ctx.globalAlpha = alpha * 0.95;
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = Math.max(2, s.lineWidth * 0.5);
+      ctx.lineWidth = Math.max(2.2, s.lineWidth * 0.68);
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(4, s.radius * 0.78), startA + 0.12, endA - 0.12);
+      ctx.arc(0, 0, r, startA, endA);
+      ctx.stroke();
+      ctx.lineWidth = Math.max(1.5, s.lineWidth * 0.38);
+      ctx.beginPath();
+      ctx.arc(s.dir * 4, -3, r * 0.82, startA + 0.22, endA - 0.14);
       ctx.stroke();
 
-      // Radial starburst impact lines
-      const rayCount = 6;
-      const innerR = s.radius * 0.36;
-      const outerR = s.radius * 1.12;
-      for (let r = 0; r < rayCount; r++) {
-        const frac = (r / (rayCount - 1)) - 0.5;
-        const angle = (s.dir === 1 ? 0 : Math.PI) + frac * 1.7;
+      // Jagged hand-sketched impact rays
+      const rayCount = 7;
+      for (let k = 0; k < rayCount; k++) {
+        const frac = k / (rayCount - 1) - 0.5;
+        const angle = (s.dir === 1 ? 0 : Math.PI) + frac * 1.85;
+        const innerR = r * (0.34 + (k % 2) * 0.1);
+        const outerR = r * (1.02 + (k % 3) * 0.14);
+        ctx.strokeStyle = k % 2 === 0 ? s.color : s.secondaryColor;
+        ctx.lineWidth = k % 2 === 0 ? 3.2 : 2.2;
         ctx.beginPath();
         ctx.moveTo(Math.cos(angle) * innerR, Math.sin(angle) * innerR);
         ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
         ctx.stroke();
       }
     } else {
-      // Heavy KO dual-ring starburst
-      ctx.globalAlpha = alpha * 0.92;
+      // Heavy sketch-style KO starburst
+      const r = Math.max(8, s.radius);
+      ctx.globalAlpha = alpha * 0.9;
       ctx.strokeStyle = s.secondaryColor;
-      ctx.lineWidth = s.lineWidth * (1.2 - progress * 0.7);
+      ctx.lineWidth = s.lineWidth * (1.1 - progress * 0.6);
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(8, s.radius), 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0.12, Math.PI * 1.15);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(3, -2, r * 0.96, Math.PI * 1.25, Math.PI * 2.04);
       ctx.stroke();
 
       ctx.globalAlpha = alpha;
       ctx.strokeStyle = s.color;
-      ctx.lineWidth = Math.max(2, s.lineWidth * 0.55);
+      ctx.lineWidth = Math.max(2, s.lineWidth * 0.52);
       ctx.beginPath();
-      ctx.arc(0, 0, Math.max(5, s.radius * 0.68), 0, Math.PI * 2);
+      ctx.arc(-2, 2, r * 0.68, 0.3, Math.PI * 1.85);
       ctx.stroke();
 
-      const spikes = 8;
-      for (let r = 0; r < spikes; r++) {
-        const angle = (r / spikes) * Math.PI * 2 + progress * 0.35;
+      const spikes = 9;
+      for (let k = 0; k < spikes; k++) {
+        const angle = (k / spikes) * Math.PI * 2 + progress * 0.25;
+        const outerR = r * (1.05 + (k % 2) * 0.2);
         ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * s.radius * 0.45, Math.sin(angle) * s.radius * 0.45);
-        ctx.lineTo(Math.cos(angle) * s.radius * 1.18, Math.sin(angle) * s.radius * 1.18);
+        ctx.moveTo(Math.cos(angle) * r * 0.45, Math.sin(angle) * r * 0.45);
+        ctx.lineTo(Math.cos(angle) * outerR, Math.sin(angle) * outerR);
         ctx.stroke();
       }
     }
@@ -431,7 +497,7 @@ export function renderGameFrame(
     ctx.restore();
   }
 
-  // 8. Pooled particles (billowing clay dust, terracotta dirt clods, kinetic sparks, shards)
+  // 8. Pooled particles (hand-sketched dust wisps, ink dirt specks, calligraphic sparks, leaves)
   for (let i = 0; i < effects.particles.length; i++) {
     const p = effects.particles[i];
     if (!p.active) continue;
@@ -441,45 +507,56 @@ export function renderGameFrame(
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.rotation);
-    ctx.fillStyle = p.color;
 
     if (p.shape === 'dust') {
-      // Soft layered billowing clay dust puff
-      ctx.globalAlpha = lifeRatio * lifeRatio * 0.62;
+      // Hand-drawn curling sketch dust wisp (soft parchment wash + rough charcoal ink arcs)
+      ctx.globalAlpha = lifeRatio * 0.34;
+      ctx.fillStyle = '#F6E8D4';
       ctx.beginPath();
       ctx.arc(0, 0, curSize, 0, Math.PI * 2);
       ctx.fill();
-      ctx.globalAlpha = lifeRatio * 0.38;
+
+      ctx.globalAlpha = lifeRatio * 0.78;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(1.4, curSize * 0.22);
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(curSize * 0.42, -curSize * 0.18, curSize * 0.68, 0, Math.PI * 2);
-      ctx.arc(-curSize * 0.38, curSize * 0.14, curSize * 0.62, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, 0, curSize * 0.92, -Math.PI * 0.15, Math.PI * 1.12);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(curSize * 0.28, -curSize * 0.18, curSize * 0.56, Math.PI * 0.85, Math.PI * 1.85);
+      ctx.stroke();
     } else if (p.shape === 'dirt') {
-      // Angular terracotta clay clod
-      ctx.globalAlpha = Math.min(1, lifeRatio * 1.4);
+      // Crisp tiny hand-sketched dirt speck / clay fleck with subtle motion tick
+      ctx.globalAlpha = Math.min(1, lifeRatio * 1.35);
+      ctx.fillStyle = p.color;
       const s = curSize;
       ctx.beginPath();
-      ctx.moveTo(-s * 0.9, -s * 0.4);
-      ctx.lineTo(s * 0.2, -s * 0.95);
-      ctx.lineTo(s * 0.95, -s * 0.15);
-      ctx.lineTo(s * 0.55, s * 0.85);
-      ctx.lineTo(-s * 0.75, s * 0.65);
+      ctx.moveTo(-s * 0.95, -s * 0.3);
+      ctx.lineTo(s * 0.15, -s * 0.95);
+      ctx.lineTo(s * 0.95, -s * 0.1);
+      ctx.lineTo(s * 0.45, s * 0.85);
+      ctx.lineTo(-s * 0.7, s * 0.6);
       ctx.closePath();
       ctx.fill();
+
+      ctx.strokeStyle = '#140F0B';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     } else if (p.shape === 'spark') {
-      // Tapered directional impact streak
-      ctx.globalAlpha = lifeRatio;
-      const len = curSize * 2.6;
-      const thick = Math.max(2, curSize * 0.34);
+      // Calligraphic hand-drawn ink speed-line / impact stroke
+      ctx.globalAlpha = lifeRatio * 0.94;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(1.8, curSize * 0.32);
+      ctx.lineCap = 'round';
+      const halfLen = curSize * 1.5;
       ctx.beginPath();
-      ctx.moveTo(len * 0.55, 0);
-      ctx.lineTo(-len * 0.15, -thick);
-      ctx.lineTo(-len * 0.55, 0);
-      ctx.lineTo(-len * 0.15, thick);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(-halfLen, 0);
+      ctx.quadraticCurveTo(0, -curSize * 0.22, halfLen, 0);
+      ctx.stroke();
     } else if (p.shape === 'diamond') {
       ctx.globalAlpha = lifeRatio;
+      ctx.fillStyle = p.color;
       const s = curSize;
       ctx.beginPath();
       ctx.moveTo(0, -s);
@@ -490,12 +567,14 @@ export function renderGameFrame(
       ctx.fill();
     } else if (p.shape === 'leaf') {
       ctx.globalAlpha = lifeRatio;
+      ctx.fillStyle = p.color;
       const s = curSize;
       ctx.beginPath();
       ctx.ellipse(0, 0, s * 1.4, s * 0.65, 0, 0, Math.PI * 2);
       ctx.fill();
     } else {
       ctx.globalAlpha = lifeRatio;
+      ctx.fillStyle = p.color;
       ctx.beginPath();
       ctx.arc(0, 0, curSize, 0, Math.PI * 2);
       ctx.fill();

@@ -10,10 +10,7 @@ const assetUrl = (relativePath: string): string =>
   `${BASE_URL}${relativePath.replace(/^\/+/, '')}`;
 
 export const ASSET_URLS = {
-  staticMap: assetUrl('assets/aistudio/StaticMap_29888b02.png'),
-  damageZone: assetUrl('assets/aistudio/DamageZone_acf68f29.png'),
-  jumpGuide: assetUrl('assets/aistudio/Jump_bdcd44c4.png'),
-  overview: assetUrl('assets/aistudio/Overview_10391176.png'),
+  staticMap: assetUrl('assets/aistudio/Map_New_c6cf1dcc.png'),
   goatIdle: assetUrl('assets/aistudio/Goat_1ac2656b.png'),
   treeIdle: assetUrl('assets/aistudio/tree_3bd06858.png'),
   evilManIdle: assetUrl('assets/aistudio/EvilMan_79b95001.png'),
@@ -121,8 +118,6 @@ export interface LoadedAssets {
   staticMap: HTMLImageElement;
   bakedMap: HTMLCanvasElement;
   bakedMapScale: number;
-  springPadSprite: HTMLCanvasElement;
-  jumpGuide: HTMLImageElement;
   goatIdle: HTMLImageElement;
   goatWalk: HTMLCanvasElement[];
   goatRun: HTMLCanvasElement[];
@@ -133,10 +128,15 @@ export interface LoadedAssets {
   tree: HTMLImageElement[];
 }
 
-function buildBakedMap(
-  staticMap: HTMLImageElement,
-  damageZone: HTMLImageElement
-): {
+// Static character & tree placeholders baked inside Map_New that are replaced by live animated sprites
+const STATIC_SPRITE_MASKS = [
+  { x: 144, y: 4156, w: 138, h: 161 }, // Static Goat on bottom floor
+  { x: 1865, y: 2630, w: 400, h: 376 }, // Static EvilBird in mid-right sky
+  { x: 478, y: 432, w: 288, h: 234 }, // Static EvilMan on top floor
+  { x: 54, y: 460, w: 176, h: 206 }, // Static Sacred Tree on top floor
+] as const;
+
+function buildBakedMap(staticMap: HTMLImageElement): {
   canvas: HTMLCanvasElement;
   scale: number;
 } {
@@ -149,80 +149,18 @@ function buildBakedMap(
   canvas.height = h;
   const ctx = canvas.getContext('2d', { alpha: false });
   if (ctx) {
-    ctx.fillStyle = '#D99058';
+    // Draw Map_New in its exact original sandstone background & maroon hazard colors
+    ctx.fillStyle = '#D3AD84';
     ctx.fillRect(0, 0, w, h);
-
-    const clayGrad = ctx.createLinearGradient(0, 0, 0, h);
-    clayGrad.addColorStop(0, 'rgba(255, 226, 185, 0.14)');
-    clayGrad.addColorStop(0.5, 'rgba(217, 144, 88, 0.0)');
-    clayGrad.addColorStop(1, 'rgba(92, 42, 16, 0.12)');
-    ctx.fillStyle = clayGrad;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
     ctx.drawImage(staticMap, 0, 0, w, h);
-    ctx.restore();
 
-    // Subtle museum cinnabar-red pottery glaze over hazard zones from DamageZone guide
-    // so visitors can tell sharp spikes/hazards apart from safe black platforms at a glance
-    const dzCanvas = document.createElement('canvas');
-    dzCanvas.width = w;
-    dzCanvas.height = h;
-    const dzCtx = dzCanvas.getContext('2d');
-    if (dzCtx) {
-      dzCtx.drawImage(damageZone, 0, 0, w, h);
-      const imgData = dzCtx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-      for (let i = 0; i < d.length; i += 4) {
-        const r = d[i];
-        const g = d[i + 1];
-        const b = d[i + 2];
-        const a = d[i + 3];
-        if (a > 90 && r > 150 && g < 95 && b < 95) {
-          // Ancient crimson-ochre glaze
-          d[i] = 158;
-          d[i + 1] = 26;
-          d[i + 2] = 20;
-          d[i + 3] = Math.round(a * 0.78);
-        } else {
-          d[i + 3] = 0;
-        }
-      }
-      dzCtx.putImageData(imgData, 0, 0);
-      ctx.drawImage(dzCanvas, 0, 0);
+    // Mask out static character/tree illustrations using the exact map background color
+    ctx.fillStyle = '#D3AD84';
+    for (const m of STATIC_SPRITE_MASKS) {
+      ctx.fillRect(m.x * scale, m.y * scale, m.w * scale, m.h * scale);
     }
   }
   return { canvas, scale };
-}
-
-function buildSpringPadSprite(jumpGuide: HTMLImageElement): HTMLCanvasElement {
-  const canvas = document.createElement('canvas');
-  canvas.width = 310;
-  canvas.height = 140;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.drawImage(jumpGuide, 2736, 2988, 310, 140, 0, 0, 310, 140);
-    // Strip opaque white backdrop so only the turquoise-blue wave motifs render over terracotta clay
-    const imgData = ctx.getImageData(0, 0, 310, 140);
-    const d = imgData.data;
-    for (let i = 0; i < d.length; i += 4) {
-      const r = d[i];
-      const g = d[i + 1];
-      const b = d[i + 2];
-      // Keep only the turquoise/blue wave strokes
-      if (b > 130 && b > r + 35) {
-        d[i] = 10;
-        d[i + 1] = 138;
-        d[i + 2] = 204;
-        d[i + 3] = 235;
-      } else {
-        d[i + 3] = 0;
-      }
-    }
-    ctx.putImageData(imgData, 0, 0);
-  }
-  return canvas;
 }
 
 function bakeSpriteFrames(
@@ -262,8 +200,6 @@ export function loadAllGameAssets(
 
   const allUrls: string[] = [
     ASSET_URLS.staticMap,
-    ASSET_URLS.damageZone,
-    ASSET_URLS.jumpGuide,
     ASSET_URLS.goatIdle,
     ...ASSET_URLS.goatWalk,
     ...ASSET_URLS.goatRun,
@@ -285,8 +221,6 @@ export function loadAllGameAssets(
 
   cachedPromise = Promise.all([
     trackedLoad(ASSET_URLS.staticMap),
-    trackedLoad(ASSET_URLS.damageZone),
-    trackedLoad(ASSET_URLS.jumpGuide),
     trackedLoad(ASSET_URLS.goatIdle),
     Promise.all(ASSET_URLS.goatWalk.map(trackedLoad)),
     Promise.all(ASSET_URLS.goatRun.map(trackedLoad)),
@@ -298,8 +232,6 @@ export function loadAllGameAssets(
   ]).then(
     ([
       staticMap,
-      damageZone,
-      jumpGuide,
       goatIdle,
       goatWalk,
       goatRun,
@@ -309,14 +241,11 @@ export function loadAllGameAssets(
       evilBird,
       tree,
     ]) => {
-      const baked = buildBakedMap(staticMap, damageZone);
-      const springPadSprite = buildSpringPadSprite(jumpGuide);
+      const baked = buildBakedMap(staticMap);
       return {
         staticMap,
         bakedMap: baked.canvas,
         bakedMapScale: baked.scale,
-        springPadSprite,
-        jumpGuide,
         goatIdle,
         goatWalk: bakeSpriteFrames(goatWalk, 256),
         goatRun: bakeSpriteFrames(goatRun, 256),
